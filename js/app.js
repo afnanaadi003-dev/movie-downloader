@@ -4,7 +4,7 @@
 // ============================================
 // CONFIGURATION
 // ============================================
-const TMDB_API_KEY = 'YOUR_TMDB_API_KEY_HERE';
+const TMDB_API_KEY = '07d3eed61dd2ba208c9c062fa7415c0a';
 const TMDB_BASE_URL = 'https://api.themoviedb.org/3';
 const TMDB_IMAGE_BASE = 'https://image.tmdb.org/t/p';
 
