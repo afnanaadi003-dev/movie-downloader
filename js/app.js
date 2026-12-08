@@ -150,7 +150,7 @@ async function discoverMovies(filters = {}) {
  * @param {Array} movies - Array of movie objects
  * @param {boolean} isDetail - Whether to show detail view
  */
-function renderMovies(movies, isDetail = false) {
+function renderMovies(movies, isDetail = false, genreMap = new Map()) {
   if (!movies || movies.length === 0) {
     moviesGrid.innerHTML = `
       <div class="loading-state">
@@ -163,8 +163,16 @@ function renderMovies(movies, isDetail = false) {
     `;
     return;
   }
-  
-  moviesGrid.innerHTML = movies.map(movie => `
+
+  // Render genre names if genreMap available
+  const getGenreNames = genreIds => {
+    if (!genreMap || genreMap.size === 0) return 'Unknown';
+    return genreIds.map(id => genreMap.get(id) || 'Unknown').join(', ');
+  };
+
+  moviesGrid.innerHTML = movies.map(movie => {
+    const genreNames = getGenreNames(movie.genre_ids);
+    return `
     <div class="movie-card" data-tmdb-id="${movie.id}">
       <img 
         class="movie-poster" 
@@ -180,10 +188,12 @@ function renderMovies(movies, isDetail = false) {
           <span class="rating-score">${movie.vote_average || 'N/A'}</span>
           <span class="rating-count">(${movie.vote_count || 0})</span>
         </div>
+        <p class="movie-genres" style="font-size: 0.65rem; color: var(--text-secondary); margin-top: 0.25rem;">${genreNames}</p>
       </div>
     </div>
-  `).join('');
-  
+  `;
+  }).join('');
+
   // Add click handlers
   setupMovieClicks();
 }
@@ -218,11 +228,13 @@ async function openMovieModal(tmdbId) {
   if (!details) return;
   
   // Get genres
-  const genres = await fetchGenres();
-  const genreNames = details.genre_ids 
-    .map(id => genres.find(g => g.id === id)?.name || 'Unknown')
-    .join(', ') || 'Unknown';
-  
+  // Genre names are already rendered in the card grid
+  // For modal, we fetch genres inline for details
+  const genreNamesEl = document.getElementById('modalGenres');
+  if (genreNamesEl) {
+    genreNamesEl.textContent = 'Unknown';
+  }
+
   // Build poster URL
   const posterPath = details.poster_path 
     ? `${TMDB_IMAGE_BASE}${details.poster_path}` 
@@ -253,7 +265,7 @@ async function openMovieModal(tmdbId) {
     <div class="modal-details">
       <div class="detail-item">
         <span class="detail-label">Genres</span>
-        <span class="detail-value">${genreNames}</span>
+        <span class="detail-value" id="modalGenres">${genreNames}</span>
       </div>
       <div class="detail-item">
         <span class="detail-label">Runtime</span>
@@ -379,10 +391,14 @@ document.addEventListener('DOMContentLoaded', async () => {
   
   // Initial load - fetch popular movies
   if (TMDB_API_KEY && TMDB_API_KEY !== 'YOUR_TMDB_API_KEY_HERE') {
+    // Fetch genres first
+    const genres = await fetchGenres();
+    const genreMap = new Map(genres.map(g => [g.id, g.name]));
+    
     const popularMovies = await fetchPopularMovies(1);
     allMovies = popularMovies;
     filteredMovies = popularMovies;
-    renderMovies(filteredMovies);
+    renderMovies(filteredMovies, false, genreMap);
   } else {
     // Fallback: show placeholder movies
     showPlaceholderMovies();
@@ -428,8 +444,12 @@ function showPlaceholderMovies() {
       genre_ids: [878, 28, 53]
     }
   ];
-  
-  renderMovies(placeholderMovies);
+
+  // Render placeholder movies with genres
+  fetchGenres().then(genres => {
+    const genreMap = new Map(genres.map(g => [g.id, g.name]));
+    renderMovies(placeholderMovies, false, genreMap);
+  });
 }
 
 /**
@@ -450,6 +470,6 @@ async function loadMoreMovies() {
   const moreMovies = await fetchPopularMovies(currentPage);
   if (moreMovies.length > 0) {
     filteredMovies = [...filteredMovies, ...moreMovies];
-    renderMovies(filteredMovies);
+    renderMovies(filteredMovies, false, genreMap);
   }
 }
